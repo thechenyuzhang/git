@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-#include <stdlib.h>
+#include <errno.h>
 
 // Hash manipulation functions in hash_functions.c
 void hash(char *hash_val, long block_size);
@@ -40,72 +40,41 @@ void show_hash(char *hash_val, long block_size) {
 
 
 int main(int argc, char **argv) {
-	// given block
-   char hash_val[MAX_BLOCK_SIZE] = {'\0'};
-   long block_size;
-    
-	// first task: update it to handle two command line arguments
-	// check whether the user provided too many inputs
-	int valid_input_size = 1;
-	
-	if (argc > 3 || argc == 1){
-		valid_input_size = 0;
-	}
-	
-	int valid_input = 1;
-	// check the value provided as the first argument
-	for (int i = 0; i < strlen(argv[1]); i++) {
-		if (isdigit(argv[1][i]) == 0) {
-			valid_input = 0;
-			break;
-		}
-	}
-	if (valid_input != 0){
-		// if the input is an digit, check whether it is a positive digit and less than MAX_BLOCK_SIZE
-		long i;
-		i = strtol(argv[1], NULL, 10);		
-		if (i <= 0 || i > MAX_BLOCK_SIZE){
-			valid_input = 0;		
-		}
-	}
-	
-	// check after all, whether the valid input n valid input size are 0s or not
-	if (valid_input == 0 || valid_input_size == 0){
-		if (valid_input == 0){
-			printf("The block size should be a positive integer less than %d.", MAX_BLOCK_SIZE);
-			printf("\n");
-		} 
-		if (valid_input_size == 0){
-			// input size
-			printf("Usage: compute_hash BLOCK_SIZE [ COMPARISON_HASH ]");
-			printf("\n");
-		}
-		// terminate the program
-		exit(EXIT_FAILURE);
-	}else {
-		// assign the value to block_size
-		block_size = strtol(argv[1], NULL, 10);	
-	}
+    if (argc != 2 && argc != 3) {
+        fprintf(stderr, "Usage: compute_hash BLOCK_SIZE [ COMPARISON_HASH ]\n");
+        return EXIT_FAILURE;
+    }
 
-	// part2, call the hash function
-	hash(hash_val, block_size);
-	printf("\n");
-	show_hash(hash_val, block_size);
-	
-	// part 3
-	// initialize the expected value array
-	char expected_value[MAX_BLOCK_SIZE] = {'\0'};
-	for (int i = 0; i < block_size; i++) {
-		expected_value[i] = '\0';
-	}
-	// check whether the second command line is provided or not
-	if (argc == 3) {
-		// convert the string into an array of char
-		xstr_to_hash(expected_value, argv[2], block_size);
-		printf("%d", check_hash(hash_val, expected_value, block_size));
-		printf("\n");	
-	}
-	
-   return 0;
+    char *end;
+    errno = 0;
+    long block_size = strtol(argv[1], &end, 10);
+    if (!isdigit((unsigned char)argv[1][0]) || *end != '\0' ||
+        errno == ERANGE || block_size < 1 || block_size > MAX_BLOCK_SIZE) {
+        fprintf(stderr, "Block size must be an integer from 1 to %d.\n", MAX_BLOCK_SIZE);
+        return EXIT_FAILURE;
+    }
+
+    char expected[MAX_BLOCK_SIZE];
+    if (argc == 3) {
+        size_t digits = (size_t)block_size * 2;
+        if (strlen(argv[2]) != digits ||
+            strspn(argv[2], "0123456789abcdefABCDEF") != digits) {
+            fprintf(stderr, "Expected %zu hexadecimal digits.\n", digits);
+            return EXIT_FAILURE;
+        }
+        xstr_to_hash(expected, argv[2], block_size);
+    }
+
+    char hash_val[MAX_BLOCK_SIZE];
+    hash(hash_val, block_size);
+    if (ferror(stdin)) {
+        perror("Reading input");
+        return EXIT_FAILURE;
+    }
+    printf("\n");
+    show_hash(hash_val, block_size);
+    if (argc == 3) {
+        printf("%d\n", check_hash(hash_val, expected, block_size));
+    }
+    return EXIT_SUCCESS;
 }
-
