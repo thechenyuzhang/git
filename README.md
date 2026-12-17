@@ -1,8 +1,14 @@
-# A byte-wise XOR checksum in C
+# A streaming XOR checksum in C
 
-How can you summarize an input stream with a fixed amount of memory?
-This exercise folds bytes into a repeating set of lanes. Despite the
-repository name, the program has no dependency on Git's object format.
+Why do `ABC` and `CBA` have the same two-byte checksum? The program reads standard input once, alternating between two accumulators. Swapping the first and last characters sends them to the same lane in reverse order.
+
+| Byte read | Lane 0 in hex | Lane 1 in hex |
+| --- | --- | --- |
+| `A` | `41` | `00` |
+| `B` | `41` | `42` |
+| `C` | `41 XOR 43 = 02` | `42` |
+
+This keeps memory use independent of input length. It also makes collisions trivial. The exercise has no dependency on Git’s object format and is unsuitable for authentication.
 
 ## Try a two-byte checksum
 
@@ -13,12 +19,7 @@ gcc -Wall -std=c99 -o compute_hash compute_hash.c hash_functions.c
 printf 'ABC' | ./compute_hash 2 0242
 ```
 
-The first and third bytes share lane zero. In hexadecimal, `41 XOR 43`
-gives `02`. The second byte occupies lane one by itself, so it remains
-`42`. The program prints the two checksum bytes and then `2`, the number
-of matching bytes before the first mismatch. Try `0243` instead and the
-last line becomes `1`. Use `printf` to keep a trailing newline out of the
-input.
+Use `printf` to avoid adding a newline. The output contains `02 42` followed by `2`, the number of matching bytes. Change the comparison to `0243` and the last line becomes `1`. Now try `CBA` with the original comparison.
 
 ## Interface
 
@@ -31,6 +32,4 @@ and is still a successful computation.
 
 [compute_hash.c](compute_hash.c) parses the arguments and formats the
 result. [hash_functions.c](hash_functions.c) contains the streaming loop
-and comparison. Swapping two bytes in the same lane leaves the checksum
-unchanged. This makes the exercise useful for understanding XOR, but
-unsuitable for authenticating data.
+and comparison.
